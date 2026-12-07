@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#101713" />
+    <title>Emoji-ga.me</title>
+    <link rel="stylesheet" href="./web.css" />
+    <script src="./web.js" defer></script>
+  </head>
+  <body>
+    <main id="serverScreen" class="server-screen">
+      <form id="serverForm" class="server-card">
+        <div class="brand-mark" aria-hidden="true">☺</div>
+        <p class="eyebrow">EMOJI-GA.ME</p>
+        <h1>Join a world</h1>
+        <p class="intro">Choose a game server to join as a player.</p>
+
+        <label class="field-label" for="serverSelect">Server</label>
+        <select id="serverSelect">
+          <option value="ws://127.0.0.1:27017">Local server</option>
+          <option value="custom">Custom server…</option>
+        </select>
+        <input id="serverAddress" type="url" value="ws://127.0.0.1:27017" autocomplete="url" spellcheck="false" placeholder="ws://your-server:27017" aria-label="Server WebSocket address" />
+        <button class="join-button" id="joinButton" type="submit">Join game</button>
+        <p class="server-error" id="serverError" role="status" aria-live="polite"></p>
+        <p class="server-help">WASD to move · Mouse to look · Space to jump<br />E: open crates · 1–7: choose emoji · Left-click: throw · Right-click: next emoji · T: chat<br />Mouse right looks right; mouse up looks up.</p>
+      </form>
+    </main>
+
+    <main id="gameScreen" class="game-screen" hidden>
+      <canvas id="worldCanvas" aria-label="Emoji-ga.me player world"></canvas>
+      <section id="gameHud" class="game-hud" aria-live="polite">
+        <div class="health-panel"><span id="healthLabel">Health 100%</span><div class="health-track"><div id="healthFill"></div></div></div>
+        <div id="hotbar" class="hotbar" aria-label="Emoji hotbar"></div>
+        <div id="chatLog" class="chat-log" aria-live="polite"></div>
+        <form id="chatForm" class="chat-form" hidden>
+          <label class="sr-only" for="chatInput">Chat message</label>
+          <input id="chatInput" maxlength="180" autocomplete="off" placeholder="Type a message…" />
+          <button type="submit">Send</button>
+        </form>
+        <p class="chat-help">T to chat</p>
+      </section>
+    </main>
+  </body>
+</html>
