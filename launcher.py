@@ -26,6 +26,7 @@ def _application_directory():
 
 PROJECT_DIR = _application_directory()
 SWIFT_PROJECT_DIR = PROJECT_DIR / "swift"
+C_PROJECT_DIR = PROJECT_DIR / "the C"
 RELEASE_BUILD = "__compiled__" in globals()
 
 
@@ -34,9 +35,23 @@ def _swift_game():
         (SWIFT_PROJECT_DIR / "swift", SWIFT_PROJECT_DIR),
         (SWIFT_PROJECT_DIR / ".build" / "release" / "swift", SWIFT_PROJECT_DIR),
     )
-    for executable, working_directory in candidates:
+    # SwiftPM may place products under a configured build directory such as
+    # .build/out/Products/Release-linux-x86_64 instead of .build/release.
+    configured_products = tuple(
+        (executable, SWIFT_PROJECT_DIR)
+        for executable in SWIFT_PROJECT_DIR.glob(".build/**/Release*/swift")
+        if executable.is_file()
+    )
+    for executable, working_directory in (*candidates, *configured_products):
         if executable.is_file():
             return executable, working_directory
+    return None
+
+
+def _c_game():
+    executable = C_PROJECT_DIR / "emoji-game"
+    if executable.is_file():
+        return executable, C_PROJECT_DIR
     return None
 
 
@@ -75,6 +90,27 @@ def _run_swift_game(arguments):
     subprocess.Popen([str(executable), *arguments], cwd=working_directory)
 
 
+def _run_c_game(arguments):
+    game = _c_game()
+    if game is None:
+        raise FileNotFoundError(
+            "The C game executable is missing. Build it with `make -C 'the C'`."
+        )
+    if arguments[0] != "--player":
+        messagebox.showerror(
+            "C version unavailable",
+            "The C version supports joining worlds, but not building them.",
+        )
+        return
+    from HostServer import DEFAULT_PORT
+
+    executable, working_directory = game
+    subprocess.Popen(
+        [str(executable), "--host", arguments[1], "--port", str(DEFAULT_PORT)],
+        cwd=working_directory,
+    )
+
+
 def _child_command(*arguments):
     executable = Path(sys.argv[0]).resolve()
     if executable.suffix.lower() == ".py":
@@ -86,7 +122,7 @@ class Launcher:
     def __init__(self, root):
         self.root = root
         self.host_process = None
-        self.use_swift_version = tk.BooleanVar(value=False)
+        self.language = tk.StringVar(value="Python")
         root.title("Emoji-ga.me")
         root.resizable(False, False)
         root.protocol("WM_DELETE_WINDOW", self.close)
@@ -102,7 +138,8 @@ class Launcher:
         )
         row += 1
         if not RELEASE_BUILD:
-            ttk.Button(frame, text="Build a world", command=self.start_builder).grid(
+            self.builder_button = ttk.Button(frame, text="Build a world", command=self.start_builder)
+            self.builder_button.grid(
                 row=row, column=0, columnspan=2, sticky="ew", pady=4
             )
             row += 1
@@ -125,16 +162,32 @@ class Launcher:
             row=row, column=0, columnspan=2, sticky="ew", pady=8
         )
         row += 1
-        ttk.Checkbutton(
+        ttk.Label(frame, text="Game version:").grid(
+            row=row, column=0, sticky="w", pady=4
+        )
+        self.language_selector = ttk.Combobox(
             frame,
-            text="Use Swift version (experimental)",
-            variable=self.use_swift_version,
-        ).grid(row=row, column=0, columnspan=2, sticky="w", pady=4)
+            textvariable=self.language,
+            values=("Python", "Swift", "C"),
+            state="readonly",
+            width=21,
+        )
+        self.language_selector.grid(row=row, column=1, sticky="ew", padx=(8, 0), pady=4)
+        self.language.trace_add("write", self._update_builder_availability)
+        self._update_builder_availability()
+
+    def _update_builder_availability(self, *_):
+        if hasattr(self, "builder_button"):
+            self.builder_button.configure(
+                state="disabled" if self.language.get() == "C" else "normal"
+            )
 
     def _start_process(self, *arguments):
         try:
-            if self.use_swift_version.get() and arguments[0] in ("--builder", "--player"):
+            if self.language.get() == "Swift" and arguments[0] in ("--builder", "--player"):
                 _run_swift_game(arguments)
+            elif self.language.get() == "C" and arguments[0] in ("--builder", "--player"):
+                _run_c_game(arguments)
             else:
                 subprocess.Popen(_child_command(*arguments), cwd=PROJECT_DIR)
         except OSError as error:
