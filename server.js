@@ -11,6 +11,8 @@ app.disable('x-powered-by');
 app.use(express.json({ limit: '16kb' }));
 app.use(authRoutes);
 app.use(profileRoutes);
+// EthioDeploy's default HTTP health check requests `/`.
+app.get('/', (_req, res) => res.json({ status: 'ok' }));
 app.get('/health', (_req, res) => res.json({ status: 'ok' }));
 app.use((req, res) => res.status(404).json({ error: 'Endpoint niet gevonden.' }));
 app.use((error, _req, res, _next) => {
