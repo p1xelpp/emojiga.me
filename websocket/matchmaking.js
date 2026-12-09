@@ -39,7 +39,11 @@ export function attachMatchmaking(server) {
         const socket = clients.get(player.id);
         if (socket?.readyState === WebSocket.OPEN) {
           const role = configuredGameHost ? 'join' : (index === 0 ? 'host' : 'join');
-          socket.send(JSON.stringify({ type: 'match_found', matchId, role, host: gameHost, port: gamePort }));
+          // Two launcher instances on the same installation can use loopback
+          // for the local host instead of hairpinning through the public IP.
+          const sameDevice = !configuredGameHost && index === 1 && socket.deviceId && socket.deviceId === hostSocket?.deviceId;
+          const host = role === 'host' || sameDevice ? '127.0.0.1' : gameHost;
+          socket.send(JSON.stringify({ type: 'match_found', matchId, role, host, port: gamePort }));
         }
       }
       waiting.count -= 2;
@@ -93,6 +97,7 @@ export function attachMatchmaking(server) {
 
     const url = new URL(request.url, 'http://localhost');
     const licenseKey = url.searchParams.get('license_key') || '';
+    const deviceId = (url.searchParams.get('device_id') || '').slice(0, 64);
     void (async () => {
       try {
         const foundPlayer = await get('SELECT id, username FROM Players WHERE license_key = ?', [licenseKey]);
@@ -101,6 +106,7 @@ export function attachMatchmaking(server) {
           return;
         }
         if (socket.readyState !== WebSocket.OPEN) return;
+        socket.deviceId = deviceId;
         const currentSocket = clients.get(foundPlayer.id);
         if (currentSocket?.readyState === WebSocket.OPEN) {
           socket.close(1008, 'Account al verbonden; gebruik een eigen account per speler.');
